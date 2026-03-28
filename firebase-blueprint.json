@@ -1,0 +1,81 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "user"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "role"]
+    },
+    "Beat": {
+      "title": "Beat",
+      "description": "Information about a beat",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "bpm": { "type": "number" },
+        "key": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "priceBasic": { "type": "number" },
+        "pricePremium": { "type": "number" },
+        "priceUnlimited": { "type": "number" },
+        "audioUrl": { "type": "string", "format": "uri" },
+        "coverUrl": { "type": "string", "format": "uri" },
+        "isFree": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "bpm", "key", "audioUrl", "coverUrl"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Information about a purchase",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "beatIds": { "type": "array", "items": { "type": "string" } },
+        "totalPrice": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["pending", "completed", "failed"] },
+        "paypalOrderId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "beatIds", "totalPrice", "paymentStatus"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Email capture for mailing list",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/beats/{beatId}": {
+      "schema": "Beat",
+      "description": "Beat marketplace"
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Purchase records"
+    },
+    "/leads/{leadId}": {
+      "schema": "Lead",
+      "description": "Mailing list leads"
+    }
+  }
+}

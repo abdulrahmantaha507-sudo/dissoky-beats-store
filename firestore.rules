@@ -1,0 +1,149 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId
+    // Fields:
+    //   - id: string (required)
+    //   - email: string (required, format: email)
+    //   - displayName: string (optional)
+    //   - role: string (required, enum: ["admin", "user"])
+    //   - createdAt: string (required, format: date-time)
+    //
+    // Collection: beats
+    // Document ID: beatId
+    // Fields:
+    //   - id: string (required)
+    //   - title: string (required)
+    //   - bpm: number (required)
+    //   - key: string (required)
+    //   - tags: list (optional)
+    //   - priceBasic: number (optional)
+    //   - pricePremium: number (optional)
+    //   - priceUnlimited: number (optional)
+    //   - audioUrl: string (required, format: uri)
+    //   - coverUrl: string (required, format: uri)
+    //   - isFree: bool (optional)
+    //   - createdAt: string (required, format: date-time)
+    //
+    // Collection: orders
+    // Document ID: orderId
+    // Fields:
+    //   - id: string (required)
+    //   - userId: string (required)
+    //   - beatIds: list (required)
+    //   - totalPrice: number (required)
+    //   - paymentStatus: string (required, enum: ["pending", "completed", "failed"])
+    //   - paypalOrderId: string (optional)
+    //   - createdAt: string (required, format: date-time)
+    //
+    // Collection: leads
+    // Document ID: leadId
+    // Fields:
+    //   - id: string (required)
+    //   - email: string (required, format: email)
+    //   - createdAt: string (required, format: date-time)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "abdulrahmantaha507@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['id', 'email', 'role', 'createdAt']) &&
+             data.id is string && data.id.size() > 0 &&
+             data.email is string && isValidEmail(data.email) &&
+             data.role in ['admin', 'user'] &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidBeat(data) {
+      return data.keys().hasAll(['id', 'title', 'bpm', 'key', 'audioUrl', 'coverUrl', 'createdAt']) &&
+             data.id is string && data.id.size() > 0 &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 100 &&
+             data.bpm is number && data.bpm > 0 && data.bpm < 300 &&
+             data.key is string && data.key.size() > 0 && data.key.size() < 10 &&
+             isValidUrl(data.audioUrl) &&
+             isValidUrl(data.coverUrl) &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['id', 'userId', 'beatIds', 'totalPrice', 'paymentStatus', 'createdAt']) &&
+             data.id is string && data.id.size() > 0 &&
+             data.userId is string && data.userId.size() > 0 &&
+             data.beatIds is list && data.beatIds.size() > 0 &&
+             data.totalPrice is number && data.totalPrice >= 0 &&
+             data.paymentStatus in ['pending', 'completed', 'failed'] &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll(['id', 'email', 'createdAt']) &&
+             data.id is string && data.id.size() > 0 &&
+             data.email is string && isValidEmail(data.email) &&
+             isValidDateString(data.createdAt);
+    }
+
+    // ===============================================================
+    // Match Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && (isOwner(userId) && request.resource.data.role == 'user' || isAdmin());
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && (isOwner(userId) && request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /beats/{beatId} {
+      allow read: if true;
+      allow write: if isAdmin() && isValidBeat(request.resource.data);
+    }
+
+    match /orders/{orderId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.userId || isAdmin());
+      allow create: if isAuthenticated() && isValidOrder(request.resource.data) && (request.auth.uid == request.resource.data.userId || isAdmin());
+      allow update: if isAdmin() && isValidOrder(request.resource.data);
+    }
+
+    match /leads/{leadId} {
+      allow read: if isAdmin();
+      allow create: if isValidLead(request.resource.data);
+    }
+  }
+}
